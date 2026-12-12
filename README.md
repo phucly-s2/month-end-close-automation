@@ -21,13 +21,33 @@ Automates the recurring month-end close schedules of a direct-to-consumer appare
 
 All policy assumptions (x, y, z, w, N, P, V, K) live in `close/config.py` (`Policy` dataclass), so a policy change is a one-line edit, not a notebook hunt. **The values in the repository are illustrative placeholders, not any company's actual policy.**
 
-## Flow
+## Workflow
 
-```
-BigQuery (sql/*.sql, @close_month)  →  pandas schedules (close/schedules.py)  →  Excel workbook + JE summary (close/workbook.py)
+```mermaid
+flowchart LR
+    A[("Data warehouse<br/>orders, boxes, store credit,<br/>loyalty, gift cards")] -->|"sql/*.sql, close month"| B["Python schedules<br/>close/schedules.py"]
+    P["Policy assumptions<br/>close/config.py"] --> B
+    B --> C{"Checks<br/>pytest + CI"}
+    C --> D["Excel workbook<br/>one sheet per schedule"]
+    D --> E["Journal-entry summary<br/>Dr / Cr per entry"]
+    E --> F["Accountant review<br/>and booking"]
 ```
 
 In production the loaders run the SQL against the warehouse; here `close/data.py` generates tables with the same shape.
+
+## What it produces (synthetic data)
+
+![Month-end entries](docs/close_entries.png)
+
+The subscription-box receivable comes from months whose boxes are still being charged. Older months settle close to zero, which validates the method:
+
+![Box receivable](docs/box_receivable.png)
+
+The loyalty liability is concentrated in the capped top bracket, so the redemption-rate assumption for that bracket matters most:
+
+![Loyalty liability](docs/loyalty_liability.png)
+
+Regenerate the charts with `python make_charts.py`.
 
 ## Improvements over the original notebook
 
@@ -62,4 +82,4 @@ run_close.py     # CLI entry point
 
 ## Tech
 
-Python · pandas · NumPy · XlsxWriter · SQL (BigQuery) · pytest · GitHub Actions
+Python · pandas · NumPy · XlsxWriter · Matplotlib · SQL (BigQuery) · pytest · GitHub Actions
