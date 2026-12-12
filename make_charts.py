@@ -1,48 +1,36 @@
-"""Usage: python make_charts.py  -> PNG charts in docs/ (synthetic data)."""
+"""Usage: python make_charts.py  -> docs/time_saved.png
+
+Hours per monthly run, manual process vs this pipeline.
+ILLUSTRATIVE ESTIMATES: replace with your own measurements in STEPS below.
+"""
 from pathlib import Path
 
-from close.data import generate
-from close.schedules import run_all
-from close.viz import BLUE, GRAY, ORANGE, TEXT, TEXT2, save, setup
-from close.workbook import journal_summary
+import numpy as np
 
-M = "2026-11-01"
-s = run_all(generate(M), M)
+from close.viz import BLUE, GRAY, TEXT, save, setup
+
+TITLE = "Month-end close"
+STEPS = [
+    ("Pull data (7 queries, exports)", 3.0, 0.1),
+    ("Build schedules in Excel", 3.0, 0.1),
+    ("Reconcile & fix formula errors", 2.0, 0.5),
+    ("Format workbook & JE summary", 1.5, 0.0),
+    ("Accountant review", 1.0, 1.0),
+]  # (step, manual hours, automated hours)
+
 out = Path("docs"); out.mkdir(exist_ok=True)
-NOTE = "Synthetic data – illustrative only"
-
-# 1. Entries to book this month
-je = journal_summary(s).iloc[::-1]
-fig, ax = setup((8, 3.8))
-ax.barh(je.Item, je.Amount, color=BLUE, height=0.55)
-for y, v in enumerate(je.Amount):
-    ax.text(v, y, f"  ${v:,.0f}", va="center", color=TEXT, fontsize=9)
-ax.set_xlim(0, je.Amount.max() * 1.2); ax.grid(axis="y", visible=False); ax.grid(axis="x", color="#e6e6e6")
-ax.xaxis.set_major_formatter(lambda v, _: f"${v/1000:,.0f}k")
-ax.set_title("Month-end entries prepared by the pipeline – Nov 2026")
-save(fig, out / "close_entries.png", NOTE)
-
-# 2. Subscription box receivable: estimate per month
-b = s["box_revenue"]
-fig, ax = setup((8, 3.8))
-x = range(len(b))
-ax.plot(x, b.receivable_est, color=BLUE, lw=2, marker="o", ms=5)
-ax.axhline(0, color=GRAY, lw=0.8)
-ax.annotate("booked this month", (len(b) - 1, b.receivable_est.iloc[-1]), xytext=(-150, -25), textcoords="offset points",
-            color=TEXT, fontsize=9, arrowprops={"arrowstyle": "-", "color": TEXT2})
-ax.text(1.5, b.receivable_est.iloc[:6].max(), "mature months ≈ 0\n(charging complete)", color=TEXT2, fontsize=9, va="bottom")
-ax.set_xticks(list(x), [str(i)[:7] for i in b.index], rotation=0, fontsize=8)
-ax.yaxis.set_major_formatter(lambda v, _: f"${v/1000:,.0f}k")
-ax.set_title("Subscription box receivable by box month")
-save(fig, out / "box_receivable.png", NOTE)
-
-# 3. Loyalty liability by points bracket
-lt = s["loyalty"].drop("Total")
-fig, ax = setup((8, 3.8))
-ax.bar(lt.index.astype(str), lt.liability, color=ORANGE, width=0.6)
-ax.yaxis.set_major_locator(__import__("matplotlib").ticker.MultipleLocator(5000))
-ax.yaxis.set_major_formatter(lambda v, _: f"${v/1000:,.0f}k")
-ax.set_xlabel("Points bracket (top bracket = capped)")
-ax.set_title(f"Loyalty liability by bracket – total ${lt.liability.sum():,.0f}")
-save(fig, out / "loyalty_liability.png", NOTE)
-print("Charts written to docs/")
+labels = [s[0] for s in STEPS][::-1]
+manual = np.array([s[1] for s in STEPS][::-1]); auto = np.array([s[2] for s in STEPS][::-1])
+fig, ax = setup((8, 0.55 * len(STEPS) + 1.6))
+y = np.arange(len(STEPS)); h = 0.38
+ax.barh(y + h / 2, manual, h, color=GRAY, label="Manual")
+ax.barh(y - h / 2, auto, h, color=BLUE, label="Automated")
+for yi, m, a in zip(y, manual, auto):
+    ax.text(m, yi + h / 2, f"  {m:g} h", va="center", fontsize=8, color=TEXT)
+    ax.text(a, yi - h / 2, f"  {a:g} h", va="center", fontsize=8, color=TEXT)
+ax.set_yticks(y, labels); ax.grid(axis="y", visible=False); ax.grid(axis="x", color="#e6e6e6")
+ax.set_xlim(0, manual.max() * 1.25); ax.set_xlabel("Hours per month-end")
+ax.legend(frameon=False, loc="lower right")
+ax.set_title(f"{TITLE}: {manual.sum():g} h → {auto.sum():g} h per month (−{1 - auto.sum() / manual.sum():.0%})")
+save(fig, out / "time_saved.png", "Illustrative estimates – no company data")
+print("Chart written to docs/time_saved.png")

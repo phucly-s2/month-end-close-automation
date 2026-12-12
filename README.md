@@ -35,19 +35,22 @@ flowchart LR
 
 In production the loaders run the SQL against the warehouse; here `close/data.py` generates tables with the same shape.
 
-## What it produces (synthetic data)
+## Impact vs. the manual process
 
-![Month-end entries](docs/close_entries.png)
+![Time saved](docs/time_saved.png)
 
-The subscription-box receivable comes from months whose boxes are still being charged. Older months settle close to zero, which validates the method:
+| | Manual (notebook + Excel) | Automated pipeline |
+|---|---|---|
+| Time per close | about a day of pulling, pasting and formatting | minutes to run, then review only |
+| Data pulls | 7 separate queries, exported by hand | one command, parameterised by close month |
+| Re-running a past month | not possible: queries used today's date | `--month YYYY-MM` reproduces any close |
+| Formula / copy-paste errors | found during review, if at all | none: calculations in code, numbers stay numeric |
+| Policy changes (rates, brackets) | edit cells in several places | one line in `close/config.py` |
+| Controls | manual tick-and-tie | unit tests on every accounting rule + CI on each change |
+| Audit trail | spreadsheets on a drive | versioned code, SQL and history in Git |
+| Credentials | key file referenced in the notebook | none in code |
 
-![Box receivable](docs/box_receivable.png)
-
-The loyalty liability is concentrated in the capped top bracket, so the redemption-rate assumption for that bracket matters most:
-
-![Loyalty liability](docs/loyalty_liability.png)
-
-Regenerate the charts with `python make_charts.py`.
+Hours are illustrative estimates; edit `STEPS` in `make_charts.py` to use your own and regenerate with `python make_charts.py`.
 
 ## Improvements over the original notebook
 
